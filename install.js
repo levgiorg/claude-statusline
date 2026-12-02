@@ -5,7 +5,11 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const SCRIPT_NAME = 'statusline-command.js';
+// Each script and the settings.json key that runs it
+const SCRIPTS = [
+  { file: 'statusline-command.js', key: 'statusLine' },
+  { file: 'subagent-statusline.js', key: 'subagentStatusLine' },
+];
 const claudeDir = path.join(os.homedir(), '.claude');
 const settingsPath = path.join(claudeDir, 'settings.json');
 const localSettingsPath = path.join(claudeDir, 'settings.local.json');
@@ -19,24 +23,32 @@ function readJson(file) {
   }
 }
 
-function install() {
-  fs.mkdirSync(claudeDir, { recursive: true });
-
-  const target = path.join(claudeDir, SCRIPT_NAME);
-  fs.copyFileSync(path.join(__dirname, SCRIPT_NAME), target);
+function installScript(script) {
+  const target = path.join(claudeDir, script.file);
+  fs.copyFileSync(path.join(__dirname, script.file), target);
+  console.log('Installed ' + target);
 
   // Forward slashes work for node on Windows and survive both cmd and Git Bash
   const command = 'node "' + target.split(path.sep).join('/') + '"';
+  return { [script.key]: { type: 'command', command: command } };
+}
+
+function install() {
+  fs.mkdirSync(claudeDir, { recursive: true });
+
+  const entries = SCRIPTS.map(installScript);
   const settings = readJson(settingsPath);
   if (fs.existsSync(settingsPath)) fs.copyFileSync(settingsPath, settingsPath + '.bak');
-  const updated = Object.assign({}, settings, { statusLine: { type: 'command', command: command } });
+  const updated = Object.assign({}, settings, ...entries);
   fs.writeFileSync(settingsPath, JSON.stringify(updated, null, 2) + '\n');
 
-  console.log('Installed ' + target);
-  console.log('statusLine set in ' + settingsPath);
+  console.log(SCRIPTS.map(s => s.key).join(' and ') + ' set in ' + settingsPath);
 
-  if (readJson(localSettingsPath).statusLine) {
-    console.warn('Warning: ' + localSettingsPath + ' has its own statusLine, which overrides settings.json. Remove it to use this one.');
+  const local = readJson(localSettingsPath);
+  for (const script of SCRIPTS) {
+    if (local[script.key]) {
+      console.warn('Warning: ' + localSettingsPath + ' has its own ' + script.key + ', which overrides settings.json. Remove it to use this one.');
+    }
   }
 }
 

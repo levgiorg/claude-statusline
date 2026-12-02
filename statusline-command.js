@@ -2,6 +2,9 @@
 'use strict';
 
 const cp = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 // Colors matching ccstatusline's original scheme
 const C_MODEL   = '\x1b[38;5;30m';   // dark teal
@@ -102,6 +105,14 @@ function render(raw) {
   const effort = ctxData && ctxData.effort && ctxData.effort.level;
   if (effort) {
     parts.push(C_EFFORT + 'Effort: ' + effort + RST);
+    // Subagents that set no effort run at the session's; subagent-statusline.js reads it from here
+    if (ctxData.session_id) {
+      try {
+        const dir = path.join(os.homedir(), '.cache', 'ccstatusline');
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, 'effort-' + ctxData.session_id + '.txt'), String(effort));
+      } catch (_) {}
+    }
   }
 
   // Context window
